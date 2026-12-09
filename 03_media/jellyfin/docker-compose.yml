@@ -1,0 +1,17 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin
+    container_name: jellyfin
+
+    user: "${PUID}:${PGID}"
+
+    ports:
+      - "${HTTP_PORT}:8096/tcp"
+
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+      - ./fonts:/usr/local/share/fonts/custom:ro
+      - ${MEDIA_PATH}:/media:ro
+    
+    restart: unless-stopped
