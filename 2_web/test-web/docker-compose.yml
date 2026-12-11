@@ -1,0 +1,14 @@
+
+services:
+  homepage:
+    image: nginx:alpine
+    container_name: test-homepage
+    restart: unless-stopped
+
+
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
