@@ -47,7 +47,7 @@ homelab-infrastructure/
 │   ├── nginx/
 │   │   ├── docker-compose.yml
 │   │   └── conf.d/homepage.conf
-│   └── cloudflared/
+│   └── cloudflare/
 │       ├── docker-compose.yml
 │       └── .env.example
 ├── 2_web/
@@ -81,7 +81,7 @@ homelab-infrastructure/
 | 영역 | 서비스 | 실행 위치 | 기본 접근 |
 |---|---|---|---|
 | Network | Nginx Reverse Proxy | `1_network/nginx` | 80 |
-| Network | Cloudflare Tunnel | `1_network/cloudflared` | 외부 공개용 |
+| Network | Cloudflare Tunnel | `1_network/cloudflare` | 외부 공개용 |
 | Web | test-homepage | `2_web/test-web` | Nginx 프록시 |
 | Media | Jellyfin | `3_media/jellyfin` | `${HTTP_PORT}` |
 | Media | File Browser | `3_media/filebrowser` | `${HTTP_PORT}` |
@@ -110,7 +110,7 @@ docker network create proxy
 각 서비스의 `.env.example`을 복사해 `.env`로 만든 뒤 실제 값을 입력합니다.
 
 ```bash
-cp 1_network/cloudflared/.env.example 1_network/cloudflared/.env
+cp 1_network/cloudflare/.env.example 1_network/cloudflare/.env
 cp 3_media/jellyfin/.env.example 3_media/jellyfin/.env
 cp 3_media/filebrowser/.env.example 3_media/filebrowser/.env
 cp 4_monitoring/portainer/.env.example 4_monitoring/portainer/.env
@@ -132,6 +132,7 @@ cp 4_monitoring/portainer/.env.example 4_monitoring/portainer/.env
 | Portainer | `HTTPS_PORT` | HTTPS 접속 포트 |
 
 비밀번호, 토큰 및 개인 경로를 Git에 커밋하지 마십시오.
+`MEDIA_PATH`와 `ROOT_PATH`는 실행 위치와 관계없이 사용될 수 있도록 호스트의 절대 경로로 설정합니다.
 
 ## 서비스 실행
 
@@ -147,7 +148,7 @@ Nginx 설정의 호스트명과 `proxy_pass` 대상은 [1_network/nginx/conf.d/h
 ### Cloudflare Tunnel
 
 ```bash
-docker compose -f 1_network/cloudflared/docker-compose.yml --env-file 1_network/cloudflared/.env up -d
+docker compose -f 1_network/cloudflare/docker-compose.yml --env-file 1_network/cloudflare/.env up -d
 ```
 
 ### Jellyfin
