@@ -1,300 +1,263 @@
 # Homelab Infrastructure
 
-> Ubuntu 기반 홈서버 인프라 구축 및 자체 호스팅 서비스 운영 프로젝트
+> Ubuntu 기반의 개인 홈서버 인프라 및 자체 호스팅 서비스 구성 저장소
 
-## Overview
+## 개요
 
-개인 홈서버 환경을 구축하고 다양한 서비스를 자체 호스팅하기 위한 인프라 프로젝트입니다.
+Docker Compose로 네트워크, 웹, 미디어 및 모니터링 서비스를 분리하고, Ubuntu 호스트의 Samba와 Tailscale로 내부 네트워크 및 파일 접근을 구성합니다.
 
-Ubuntu Server를 기반으로 Docker Compose를 활용하여 애플리케이션을 컨테이너화하고, Cloudflare Tunnel 및 Tailscale VPN을 통해 외부 및 내부 접근 환경을 분리합니다.
+## 호스트 환경
 
-서버의 네트워크, 스토리지, 서비스 배포 및 운영 환경을 통합적으로 관리하는 것을 목표로 합니다.
-
-### Goals
-
-- Ubuntu 기반 홈서버 환경 구축
-- Docker Compose를 활용한 서비스 컨테이너화
-- 외부 사용자와 내부 사용자의 접근 권한 분리
-- VPN 기반 안전한 내부 네트워크 구성
-- Reverse Proxy를 통한 서비스 접근 통합
-- 서비스별 독립적인 배포 및 관리
-- 지속적인 운영과 유지보수가 가능한 인프라 설계
-
----
-
-## Infrastructure
-
-### Hardware & Environment
-
-| Item | Specification |
+| 항목 | 구성 |
 |---|---|
 | Host | Intel N100 Mini PC |
 | OS | Ubuntu Server |
-| Memory | 16GB RAM |
-| Container | Docker Engine |
-| Orchestration | Docker Compose |
-| Remote Access | Tailscale |
+| Runtime | Docker Engine, Docker Compose |
 | External Access | Cloudflare Tunnel |
+| Internal Access | Tailscale |
 | Reverse Proxy | Nginx |
+| File Sharing | Samba |
 
-### Architecture
+## 접근 구조
 
 ```text
-                    Internet
-                       |
-                Cloudflare Tunnel
-                       |
-                       v
-                Nginx Reverse Proxy
-                       |
-          +------------+------------+
-          |            |            |
-          v            v            v
-       Homepage    Personal AI   Photo Service
-          |            |            |
-          +------------+------------+
-                       |
-                  Docker Network
+Internet
+   |
+   +--> Cloudflare Tunnel --> cloudflared --> nginx-proxy
+                                                   |
+                                                   +--> test-homepage
 
-
-    External User       Me / Authorized User
-          |                      |
-          v                      v
-    Cloudflare Tunnel       Tailscale VPN
-                                 |
-                                 v
-                          Ubuntu Host
-                                 |
-                    +------------+------------+
-                    |                         |
-                  Docker                    Home LAN
-                    |                         |
-              +-----+------+             +----+----+
-              |            |             |         |
-           Jellyfin     Nginx          SMB / NAS  Devices
+Tailscale / Home LAN
+   |
+   +--> Ubuntu Host
+             +--> Jellyfin
+             +--> File Browser
+             +--> Portainer
+             +--> Samba
 ```
 
-> The architecture diagram represents the intended access structure. Actual service connectivity and deployment configurations are maintained separately.
+Nginx와 클라이언트 서비스는 `proxy` 외부 Docker 네트워크를 공유합니다.
 
-### Access Control
-
-| Access Type | Connection | Available Services |
-|---|---|---|
-| External User | Cloudflare Tunnel | Public-facing services |
-| Me / Authorized User | Tailscale VPN | Authorized internal services |
-| Home Devices | Home LAN | Internal services and NAS |
-
-Access permissions are managed independently from application deployment.
-
----
-
-## Services
-
-### Network & Infrastructure
-
-| Service | Description | Deployment |
-|---|---|---|
-| Cloudflare Tunnel | Secure external access without directly exposing the home server | Docker |
-| Tailscale | Private VPN connectivity | Ubuntu Host |
-| Nginx Reverse Proxy | Centralized routing for web services | Docker |
-| Samba | Local network file sharing | Ubuntu Host |
-| UFW | Host firewall and access control | Ubuntu Host |
-
-### Applications
-
-| Service | Description | Status |
-|---|---|---|
-| Homepage | Self-hosted service dashboard | Planned |
-| Jellyfin | Personal media streaming server | Planned |
-| Personal AI | Private AI and document search environment | Planned |
-| Photo Service | Self-hosted photo management | Planned |
-| Management Page | Docker and infrastructure management | Planned |
-
-### Supporting Components
-
-Additional components may be deployed depending on application requirements.
-
-- PostgreSQL
-- Redis
-- Ollama
-- Open WebUI
-- Portainer
-- Monitoring tools
-
----
-
-## Directory Structure
+## 저장소 구성
 
 ```text
 homelab-infrastructure/
-│
-├── docker/
-│   ├── 01.network/
-│   │   ├── nginx/
-│   │   └── cloudflared/
-│   │
-│   ├── 02.web/
-│   │   ├── homepage/
-│   │   └── admin/
-│   │
-│   ├── 03.media/
-│   │   ├── jellyfin/
-│   │   └── photo/
-│   │
-│   ├── 04.ai/
-│   │   ├── open-webui/
-│   │   └── ollama/
-│   │
-│   └── 05.monitoring/
-│
-├── ansible/
-│   ├── inventory/
-│   ├── playbooks/
-│   └── roles/
-│
-├── nginx/
-├── samba/
-├── scripts/
-│
+├── 1_network/
+│   ├── nginx/
+│   │   ├── docker-compose.yml
+│   │   └── conf.d/homepage.conf
+│   └── cloudflared/
+│       ├── docker-compose.yml
+│       └── .env.example
+├── 2_web/
+│   └── test-web/docker-compose.yml
+├── 3_media/
+│   ├── jellyfin/
+│   │   ├── docker-compose.yml
+│   │   ├── start.sh
+│   │   ├── download-nanum-fonts.sh
+│   │   └── .env.example
+│   └── filebrowser/
+│       ├── docker-compose.yml
+│       ├── start.sh
+│       └── .env.example
+├── 4_monitoring/
+│   └── portainer/
+│       ├── docker-compose.yml
+│       ├── start.sh
+│       └── .env.example
+├── 5_config/
+│   ├── smb.conf
+│   └── install-tailscale.sh
+├── mermaid-diagram.png
 └── README.md
 ```
 
-### Data Management
+`.env`와 실행 중 생성되는 데이터는 `.gitignore`에 등록되어 Git 저장소에 포함되지 않습니다.
 
-Application configuration and persistent data are separated.
+## 서비스 구성
 
-| Path | Purpose |
-|---|---|
-| `/home/ubuntu/docker/` | Docker Compose files and application configurations |
-| `/mnt/data/media/` | Media files |
-| `/mnt/data/photos/` | Photo storage |
-| `/mnt/data/documents/` | Documents |
-| `/mnt/data/ai/` | AI-related data |
-| `/mnt/data/backup/` | Backup files |
+| 영역 | 서비스 | 실행 위치 | 기본 접근 |
+|---|---|---|---|
+| Network | Nginx Reverse Proxy | `1_network/nginx` | 80 |
+| Network | Cloudflare Tunnel | `1_network/cloudflared` | 외부 공개용 |
+| Web | test-homepage | `2_web/test-web` | Nginx 프록시 |
+| Media | Jellyfin | `3_media/jellyfin` | `${HTTP_PORT}` |
+| Media | File Browser | `3_media/filebrowser` | `${HTTP_PORT}` |
+| Monitoring | Portainer | `4_monitoring/portainer` | `${HTTPS_PORT}` |
+| Host | Samba | `5_config/smb.conf` | SMB/LAN |
+| Host | Tailscale | `5_config/install-tailscale.sh` | VPN |
 
-Persistent data is stored outside individual containers using Docker Bind Mounts or Docker Volumes.
-
----
-
-## Deployment
-
-### Prerequisites
+## 사전 준비
 
 - Ubuntu Server
 - Docker Engine
 - Docker Compose Plugin
 - Git
-- Tailscale (for private network access)
-
-### Clone Repository
 
 ```bash
 git clone https://github.com/door-JH/homelab-infrastructure.git
-
 cd homelab-infrastructure
+
+docker network create proxy
 ```
 
-### Start a Service
+`proxy` 네트워크는 Nginx, Cloudflare Tunnel 및 웹 컨테이너가 공유합니다.
 
-Each service is managed independently through Docker Compose.
+## 환경 변수 설정
+
+각 서비스의 `.env.example`을 복사해 `.env`로 만든 뒤 실제 값을 입력합니다.
 
 ```bash
-cd docker/01.network/nginx
-
-docker compose up -d
+cp 1_network/cloudflared/.env.example 1_network/cloudflared/.env
+cp 3_media/jellyfin/.env.example 3_media/jellyfin/.env
+cp 3_media/filebrowser/.env.example 3_media/filebrowser/.env
+cp 4_monitoring/portainer/.env.example 4_monitoring/portainer/.env
 ```
 
-### Stop a Service
+환경 변수와 실제 용도는 다음과 같습니다.
+
+| 위치 | 변수 | 용도 |
+|---|---|---|
+| Cloudflare | `TUNNEL_TOKEN` | Cloudflare Tunnel 인증 토큰 |
+| Jellyfin | `PUID`, `PGID` | 파일 소유 권한 |
+| Jellyfin | `HTTP_PORT` | 호스트 접속 포트 |
+| Jellyfin | `MEDIA_PATH` | 호스트의 미디어 저장 경로 |
+| File Browser | `CONTAINER_NAME` | 컨테이너 이름 |
+| File Browser | `PUID`, `PGID` | 파일 소유 권한 |
+| File Browser | `HTTP_PORT` | 호스트 접속 포트 |
+| File Browser | `ROOT_PATH` | 브라우저로 제공할 호스트 경로 |
+| Portainer | `CONTAINER_NAME` | 컨테이너 이름 |
+| Portainer | `HTTPS_PORT` | HTTPS 접속 포트 |
+
+비밀번호, 토큰 및 개인 경로를 Git에 커밋하지 마십시오.
+
+## 서비스 실행
+
+### Nginx와 테스트 홈페이지
 
 ```bash
+docker compose -f 2_web/test-web/docker-compose.yml up -d
+docker compose -f 1_network/nginx/docker-compose.yml up -d
+```
+
+Nginx 설정의 호스트명과 `proxy_pass` 대상은 [1_network/nginx/conf.d/homepage.conf](1_network/nginx/conf.d/homepage.conf)에 있습니다.
+
+### Cloudflare Tunnel
+
+```bash
+docker compose -f 1_network/cloudflared/docker-compose.yml --env-file 1_network/cloudflared/.env up -d
+```
+
+### Jellyfin
+
+```bash
+cd 3_media/jellyfin
+./download-nanum-fonts.sh
+./start.sh
+```
+
+Jellyfin은 `/config`, `/cache`에 데이터를 저장하고 `MEDIA_PATH`를 `/media`에 읽기 전용으로 마운트합니다.
+
+### File Browser
+
+```bash
+cd 3_media/filebrowser
+./start.sh
+```
+
+### Portainer
+
+```bash
+cd 4_monitoring/portainer
+./start.sh
+```
+
+## 호스트 설정
+
+### Tailscale
+
+Ubuntu 호스트에 Tailscale을 설치하고 활성화합니다.
+
+```bash
+chmod +x 5_config/install-tailscale.sh
+./5_config/install-tailscale.sh
+sudo tailscale up
+```
+
+원격 접속과 호스트 보안을 위해 처음 실행 시 제공되는 인증 URL을 사용해 로그인합니다.
+
+### Samba
+
+설정 예시는 [5_config/smb.conf](5_config/smb.conf)입니다. 기본 공유 이름은 `shared`이며 호스트 경로는 `/srv/samba/shared`입니다.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y samba
+sudo install -d -m 0775 -o root -g sambashare /srv/samba/shared
+sudo cp 5_config/smb.conf /etc/samba/smb.conf
+sudo testparm
+sudo smbpasswd -a <username>
+sudo usermod -aG sambashare <username>
+sudo systemctl enable --now smbd nmbd
+```
+
+공유는 다음 경로로 접속할 수 있습니다.
+
+```text
+\\<ubuntu-host-ip>\shared
+```
+
+변경 후 Samba 설정을 다시 적용하려면 다음 명령을 실행합니다.
+
+```bash
+sudo systemctl restart smbd nmbd
+```
+
+## 운영 명령
+
+```bash
+# 실행 상태
+docker ps -a
+
+# 컨테이너 로그
+docker compose -f <compose-file> logs -f
+
+# 서비스 중지
+docker compose -f <compose-file> down
+
+# 모든 컨테이너 중지
 docker compose down
 ```
 
-### Check Container Status
-
-```bash
-docker ps -a
-```
-
-### View Logs
-
-```bash
-docker compose logs -f
-```
-
----
-
-## Container Management
-
-Long-running services use Docker restart policies.
-
-```yaml
-services:
-  app:
-    image: example:latest
-    container_name: app
-    restart: unless-stopped
-```
-
-Docker is configured to start automatically when Ubuntu boots.
+각 Compose 서비스는 `restart: unless-stopped`로 설정되어 Docker가 재시작되면 컨테이너도 함께 복구됩니다.
 
 ```bash
 sudo systemctl enable docker
 ```
 
-With the appropriate restart policies, existing containers automatically restart after a server reboot without manually executing every Compose file.
+## 보안
 
----
+- 외부 사용자용 경로는 Cloudflare Tunnel을 사용합니다.
+- 개인 내부 접근은 Tailscale 또는 홈 LAN으로 제한합니다.
+- Compose 포트를 호스트에 필요한 경우에만 노출합니다.
+- `.env`에 토큰과 비밀번호를 보관하고 Git에서 제외합니다.
+- Ubuntu 호스트의 UFW와 SSH 접근 권한을 별도로 관리합니다.
+- `smb.conf`의 Samba 사용자 권한을 최소 권한으로 설정합니다.
 
-## Security
+## 백업
 
-Security is managed through network segmentation and access control.
+우선 다음 항목을 백업 대상으로 관리합니다.
 
-- External services are accessed through Cloudflare Tunnel.
-- Private services are accessed through Tailscale VPN.
-- SSH access is restricted to authorized users.
-- UFW manages host-level firewall rules.
-- Unnecessary container ports are not exposed externally.
-- Sensitive information such as API tokens and passwords is managed through environment variables.
-- Persistent data and application configurations are maintained separately.
+- Docker Compose 및 환경 변수 템플릿
+- Jellyfin `config` 및 `cache`
+- File Browser `database` 및 `config`
+- Portainer `data`
+- Jellyfin 미디어 및 Font 설정
+- Samba 공유 데이터
 
----
-
-## Backup & Recovery
-
-The backup strategy focuses on protecting application configurations and persistent data.
-
-- Docker Compose configuration backup
-- Application configuration backup
-- Database backup
-- Media and photo data backup
-- Environment variable backup through a secure storage mechanism
-
-Recovery procedures will be documented for each service.
-
----
-
-## Roadmap
-
-- [ ] Ubuntu Server initial configuration
-- [ ] Docker Engine and Compose installation
-- [ ] Tailscale VPN configuration
-- [ ] Samba / NAS configuration
-- [ ] Cloudflare Tunnel deployment
-- [ ] Nginx Reverse Proxy deployment
-- [ ] Homepage deployment
-- [ ] Jellyfin deployment
-- [ ] Personal AI environment
-- [ ] Photo management service
-- [ ] Docker management interface
-- [ ] Monitoring and resource management
-- [ ] Ansible-based server configuration automation
-- [ ] Backup and recovery automation
-
----
+실제 백업 및 복구 절차는 별도 운영 스크립트로 문서화할 예정입니다.
 
 ## License
 
-This project is primarily intended for personal infrastructure management and learning purposes.
-
-Application images, software, and third-party components are subject to their respective licenses.
+이 저장소의 목적은 개인 인프라 운영 및 학습입니다. 각 Docker 이미지와 외부 소프트웨어의 라이선스는 해당 프로젝트의 정책을 따릅니다.
