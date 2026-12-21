@@ -7,13 +7,21 @@ services:
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
+      - FB_BASE_URL=/share
 
     volumes:
       - ${ROOT_PATH}:/srv
       - ./database:/database
       - ./config:/config
 
-    ports:
-      - "${HTTP_PORT}:80/tcp"
+#    ports:
+#      - "${HTTP_PORT}:80/tcp"
 
     restart: unless-stopped
+
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

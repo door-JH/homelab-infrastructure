@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # 폰트를 저장할 디렉터리
-FONT_DIR="${HOME}/homelab-infrastructure/03_media/jellyfin/fonts"
+FONT_DIR="${HOME}/homelab-infrastructure/3_media/jellyfin/fonts"
 
 # 임시 작업 디렉터리
 TEMP_DIR="$(mktemp -d)"

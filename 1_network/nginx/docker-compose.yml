@@ -6,7 +6,11 @@ services:
 
     volumes:
       - ./conf.d:/etc/nginx/conf.d:ro
-
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+#      - ./html:/usr/share/nginx/html:ro
+    ports:
+      - "443:443"
+      - "80:80"
     networks:
       - proxy
 
